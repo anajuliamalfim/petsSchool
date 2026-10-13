@@ -5,7 +5,7 @@ const router = createRouter({
   routes: [
     {
       path: '/',
-      redirect: '/pets'
+      redirect: '/pets',
     },
     {
       path: '/pets',
@@ -16,6 +16,30 @@ const router = createRouter({
       path: '/pets/novo',
       name: 'novo-pet',
       component: () => import('../views/AddPetView.vue'),
+    },
+    {
+      path: '/pets/:id',
+      name: 'detalhes-pet',
+      component: () => import('../views/PetDetailsView.vue'),
+    },
+
+
+
+    {
+      path: '/tutores',
+      name: 'tutores',
+      component: () => import('../views/TutoresView.vue'),
+    },
+     {
+      path: '/tutores/novo',
+      name: 'novo-tutor',
+      component: () => import('../views/AddTutorView.vue'),
+    },
+
+     {
+      path: '/tutores/:id',
+      name: 'detalhes-tutor',
+      component: () => import('../views/TutorDetailsView.vue'),
     },
   ],
 });

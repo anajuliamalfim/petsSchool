@@ -29,16 +29,34 @@ import { RouterLink } from 'vue-router';
         Novo pet
       </RouterLink>
 
-      <span
-        class="nav-link text-body-secondary"
-        aria-disabled="true"
+      <RouterLink
+        class="nav-link"
+        active-class="active"
+        to="/tutores"
       >
         <i
-          class="bi bi-people me-2"
+          class="bi bi-plus-circle me-2"
           aria-hidden="true"
         ></i>
-        Tutores <small class="ms-1">(em breve)</small>
-      </span>
+        Tutores
+
+      </RouterLink>
+
+      <RouterLink
+        class="nav-link"
+        active-class="active"
+        to="/tutores/novo"
+      >
+        <i
+          class="bi bi-plus-circle me-2"
+          aria-hidden="true"
+        ></i>
+        Novo Tutor
+
+      </RouterLink>
+
+
+      
     </div>
   </nav>
 </template>

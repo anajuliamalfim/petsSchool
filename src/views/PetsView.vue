@@ -1,44 +1,66 @@
+
 <script setup>
 import { onMounted, ref } from 'vue';
 import { RouterLink } from 'vue-router';
 
-const pets = ref([]); // lista de pets vazia
-const tutores = ref([]); // lista de tutores vazia;
-
-// chamando a minha API geral:
 const API_URL = 'http://localhost:3000';
 
-// chamar a minha API para listar todos os pets e tutores;
+const pets = ref([]);
+const tutores = ref([]);
+const carregando = ref(false);
+const erro = ref('');
+
 async function carregarDados() {
-  const respostaPets = await fetch(`${API_URL}/pets`);
-  pets.value = await respostaPets.json();
+  carregando.value = true;
+  erro.value = '';
 
-  const respostaTutores = await fetch(`${API_URL}/tutores`);
-  tutores.value = await respostaTutores.json();
+  try {
+    const [resPets, resTutores] = await Promise.all([
+      fetch(`${API_URL}/pets`),
+      fetch(`${API_URL}/tutores`),
+    ]);
 
-  console.table(pets.value);
-  console.table(tutores.value);
+    if (!resPets.ok || !resTutores.ok) {
+      throw new Error('Não foi possível carregar os dados.');
+    }
+
+    pets.value = await resPets.json();
+    tutores.value = await resTutores.json();
+  } catch (e) {
+    erro.value = e.message;
+  } finally {
+    carregando.value = false;
+  }
 }
 
-// exibir o nome do tutor
 function nomeDoTutor(tutorId) {
-  for (const tutor of tutores.value) {
-    if (tutor.id === tutorId) {
-      return tutor.nome;
-    }
-  }
-  return 'Oopps, Tutor não encontrado!';
+  const tutor = tutores.value.find(
+    (item) => String(item.id) === String(tutorId)
+  );
+
+  return tutor ? tutor.nome : 'Tutor não encontrado';
 }
 
 async function excluirPet(id) {
-const confirmarExclusao = window.confirm('Deseja realmente excluir o pet?');
+  const confirmou = window.confirm(
+    'Deseja realmente excluir este pet?'
+  );
 
-if(confirmarExclusao) {
-await fetch(`${API_URL}/pets${id})`, {
-  method: 'DELETE',
+  if (!confirmou) return;
 
-})
-}
+  try {
+    const resposta = await fetch(`${API_URL}/pets/${id}`, {
+      method: 'DELETE',
+    });
+
+    if (!resposta.ok) {
+      throw new Error('Não foi possível excluir o pet.');
+    }
+
+    await carregarDados();
+  } catch (e) {
+    erro.value = e.message;
+  }
 }
 
 onMounted(carregarDados);
@@ -46,50 +68,78 @@ onMounted(carregarDados);
 
 <template>
   <div>
-    <header class="mb-4">
-      <h1 class="text-2xl font-bold">Listagem de Pets</h1>
-      <p class="text-body-secondary mb-0">
-        Listagem dos Pets cadastrados no sistema.
-      </p>
+    <header class="d-flex justify-content-between align-items-center
+                   flex-wrap gap-3 mb-4">
+      <div>
+        <h1 class="h2 fw-bold">Listagem de Pets</h1>
+        <p class="text-secondary mb-0">
+          Pets cadastrados no sistema.
+        </p>
+      </div>
+
+      <div class="d-flex gap-2">
+        <RouterLink to="/tutores" class="btn btn-outline-primary">
+          Tutores
+        </RouterLink>
+        <RouterLink to="/pets/novo" class="btn btn-success">
+          Novo Pet
+        </RouterLink>
+      </div>
     </header>
 
-    <RouterLink
-      class="btn btn-outline-primary"
-      to="pets/novo"
-    >
-      Novo pet
-    </RouterLink>
+    <div v-if="erro" class="alert alert-danger">
+      {{ erro }}
+    </div>
 
-    <table class="table table-striped table-hover">
-      <thead>
-        <tr>
-          <th>id</th>
-          <th>Nome</th>
-          <th>Espécie</th>
-          <th>Tutor</th>
-          <th>Açoes</th>
+    <div v-if="carregando" class="alert alert-info">
+      Carregando pets...
+    </div>
 
-        </tr>
-      </thead>
-      <tbody>
-        <tr
-          v-for="pet in pets"
-          :key="pet.id"
-        >
-          <td>{{ pet.id }}</td>
-          <td>{{ pet.nome }}</td>
-          <td>{{ pet.especie }}</td>
-          <td>{{ nomeDoTutor(pet.tutorId) }}</td>
-        <td>{{ nomeDoTutor(pet.tutorId) }}</td>
-        <td>
-          <RouterLink :to="'/pets/${pet.id}'"></RouterLink>
-          <button class="btn btn-danger" @click="excluirPet(pet.id)">
-            Excluir
-          </button>
+    <div v-else class="table-responsive">
+      <table class="table table-striped table-hover align-middle">
+        <thead class="table-dark">
+          <tr>
+            <th>ID</th>
+            <th>Nome</th>
+            <th>Espécie</th>
+            <th>Tutor</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
 
-        </td>
-        </tr>
-      </tbody>
-    </table>
+        <tbody>
+          <tr v-for="pet in pets" :key="pet.id">
+            <td>{{ pet.id }}</td>
+            <td>{{ pet.nome }}</td>
+            <td>{{ pet.especie }}</td>
+            <td>{{ nomeDoTutor(pet.tutorId) }}</td>
+            <td>
+              <div class="d-flex gap-2">
+                <RouterLink
+                  :to="`/pets/${pet.id}`"
+                  class="btn btn-sm btn-primary"
+                >
+                  Detalhes
+                </RouterLink>
+
+                <button
+                  type="button"
+                  class="btn btn-sm btn-danger"
+                  @click="excluirPet(pet.id)"
+                >
+                  Excluir
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <tr v-if="pets.length === 0">
+            <td colspan="5" class="text-center py-4">
+              Nenhum pet cadastrado.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
   </div>
 </template>

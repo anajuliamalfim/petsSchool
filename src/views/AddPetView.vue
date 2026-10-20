@@ -1,16 +1,15 @@
+
 <script setup>
 import { onMounted, ref } from 'vue';
 import { RouterLink, useRouter } from 'vue-router';
 
-const router = useRouter(); // chamando meu router
-// chamando a minha API
 const API_URL = 'http://localhost:3000';
+const router = useRouter();
 
-// lista vazia dos meus tutores
 const tutores = ref([]);
-
-// criar objeto para salvar um novo pet
-// propriedades: nome, especie e tutorId
+const carregandoTutores = ref(false);
+const salvando = ref(false);
+const erro = ref('');
 
 const novoPet = ref({
   nome: '',
@@ -18,27 +17,61 @@ const novoPet = ref({
   tutorId: '',
 });
 
-// buscar todos os tutores que estão salvo na aplicação
 async function carregarTutores() {
-  const resposta = await fetch(`${API_URL}/tutores`);
+  carregandoTutores.value = true;
 
-  // converter os dados da minha API que estão em JSON para JS
-  tutores.value = await resposta.json();
-  console.table(tutores.value);
+  try {
+    const resposta = await fetch(`${API_URL}/tutores`);
+
+    if (!resposta.ok) {
+      throw new Error('Não foi possível carregar os tutores.');
+    }
+
+    tutores.value = await resposta.json();
+  } catch (e) {
+    erro.value = e.message;
+  } finally {
+    carregandoTutores.value = false;
+  }
 }
 
-// salvar o novo pet no sistema
 async function salvarPet() {
-  await fetch(`${API_URL}/pets`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify(novoPet.value),
-  });
+  erro.value = '';
 
-  // redirecionar para a tela de listagem de Pets
-  router.push('/pets');
+  if (
+    !novoPet.value.nome.trim() ||
+    !novoPet.value.especie ||
+    !novoPet.value.tutorId
+  ) {
+    erro.value = 'Preencha todos os campos obrigatórios.';
+    return;
+  }
+
+  salvando.value = true;
+
+  try {
+    const resposta = await fetch(`${API_URL}/pets`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        nome: novoPet.value.nome.trim(),
+        especie: novoPet.value.especie,
+        tutorId: String(novoPet.value.tutorId),
+      }),
+    });
+
+    if (!resposta.ok) {
+      throw new Error('Não foi possível cadastrar o pet.');
+    }
+
+    await router.push('/pets');
+  } catch (e) {
+    erro.value = e.message;
+  } finally {
+    salvando.value = false;
+  }
 }
 
 onMounted(carregarTutores);
@@ -47,85 +80,88 @@ onMounted(carregarTutores);
 <template>
   <div>
     <header class="mb-4">
-      <h1 class="text-2xl font-bold">Cadastrar Pets</h1>
-      <p class="text-body-secondary mb-0">Cadastro de Pets no sistema.</p>
+      <h1 class="h2 fw-bold">Cadastrar Pet</h1>
+      <p class="text-secondary">
+        Preencha os dados do pet e selecione seu tutor.
+      </p>
     </header>
 
     <RouterLink
-      class="btn btn-outline-primary"
-      :to="{ name: 'pets' }"
+      to="/pets"
+      class="btn btn-outline-primary mb-4"
     >
-      Lista Pet
+      Lista de Pets
     </RouterLink>
 
-    <form
-      class="row"
-      @submit.prevent="salvarPet"
+    <div v-if="erro" class="alert alert-danger">
+      {{ erro }}
+    </div>
+
+    <div
+      v-if="!carregandoTutores && tutores.length === 0"
+      class="alert alert-warning"
     >
-      <!-- nome do pet -->
+      Cadastre um tutor antes de cadastrar um pet.
+      <RouterLink to="/tutores/novo">
+        Cadastrar tutor
+      </RouterLink>
+    </div>
+
+    <form class="row g-3" @submit.prevent="salvarPet">
       <div class="col-md-6">
-        <label
-          for="nome"
-          class="form-label"
-        >
-          Nome do Pet:
+        <label for="nome" class="form-label">
+          Nome do pet 
         </label>
         <input
+          id="nome"
+          v-model.trim="novoPet.nome"
           type="text"
           class="form-control"
-          id="nome"
-          v-model="novoPet.nome"
+          placeholder="Ex.: Luna"
           required
         />
       </div>
-      <!-- especie do pet -->
+
       <div class="col-md-6">
-        <label
-          class="form-label"
-          for="especie"
-          >Espécie</label
-        >
+        <label for="especie" class="form-label">
+          Espécie *
+        </label>
         <select
-          name="especie"
           id="especie"
+          v-model="novoPet.especie"
           class="form-select"
           required
-          v-model="novoPet.especie"
         >
-          <option
-            value=""
-            disabled
-          >
-            Selecione a espécie:
+          <option value="" disabled>
+            Selecione a espécie
           </option>
           <option value="Cachorro">Cachorro</option>
           <option value="Gato">Gato</option>
           <option value="Coelho">Coelho</option>
           <option value="Tartaruga">Tartaruga</option>
+          <option value="Ave">Ave</option>
+          <option value="Outro">Outro</option>
         </select>
       </div>
-      <!-- nome do tutor responsável pelo pet -->
+
       <div class="col-md-6">
-        <label
-          for="tutor"
-          class="form-label"
-          >Tutor</label
-        >
+        <label for="tutorId" class="form-label">
+          Tutor responsável
+        </label>
         <select
-          name="tutor"
-          id="tutor"
-          class="form-select"
+          id="tutorId"
           v-model="novoPet.tutorId"
+          class="form-select"
+          required
+          :disabled="carregandoTutores || tutores.length === 0"
         >
-          <option
-            value=""
-            disabled
-          >
-            Selecione o Tutor
+          <option value="" disabled>
+            Selecione o tutor
           </option>
           <option
             v-for="tutor in tutores"
             :key="tutor.id"
+            :value="String(tutor.id)"
           >
             {{ tutor.nome }}
           </option>
@@ -134,11 +170,21 @@ onMounted(carregarTutores);
 
       <div class="col-12 d-flex gap-2">
         <button
-          class="btn btn-success"
           type="submit"
+          class="btn btn-success"
+          :disabled="
+            !novoPet.nome.trim() ||
+            !novoPet.especie ||
+            !novoPet.tutorId ||
+            salvando
+          "
         >
-          Salvar Pet
+          {{ salvando ? 'Salvando...' : 'Salvar Pet' }}
         </button>
+
+        <RouterLink to="/pets" class="btn btn-secondary">
+          Cancelar
+        </RouterLink>
       </div>
     </form>
   </div>
